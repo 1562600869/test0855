@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>尺规作图练习工具</title>
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: Georgia, 'Times New Roman', serif;
+        background: #e8e4d9;
+        color: #1e3a5f;
+        height: 100vh;
+        overflow: hidden;
+    }
+
+    #app {
+        display: grid;
+        grid-template-rows: 60px 1fr 30px;
+        grid-template-columns: 220px 1fr;
+        grid-template-areas:
+            "toolbar toolbar"
+            "sidebar canvas"
+            "statusbar statusbar";
+        height: 100vh;
+    }
+
+    #toolbar {
+        grid-area: toolbar;
+        background: linear-gradient(180deg, #2a4a73 0%, #1e3a5f 100%);
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        gap: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        z-index: 10;
+    }
+
+    .tool-btn {
+        background: rgba(255,255,255,0.1);
+        border: 1px solid rgba(255,255,255,0.2);
+        color: #f8f4e9;
+        padding: 8px 16px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: Georgia, serif;
+        font-size: 14px;
+        transition: all 0.2s ease;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .tool-btn:hover {
+        background: rgba(255,255,255,0.2);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    .tool-btn.active {
+        background: #c9a227;
+        border-color: #d4af37;
+        color: #1e3a5f;
+        font-weight: bold;
+    }
+
+    .tool-btn.action-btn {
+        background: #8b4513;
+        border-color: #a0522d;
+    }
+
+    .tool-btn.action-btn:hover {
+        background: #a0522d;
+    }
+
+    .tool-btn.verify-btn {
+        background: #2e7d32;
+        border-color: #388e3c;
+    }
+
+    .tool-btn.verify-btn:hover {
+        background: #388e3c;
+    }
+
+    .tool-btn .icon {
+        font-size: 16px;
+    }
+
+    .separator {
+        width: 1px;
+        height: 30px;
+        background: rgba(255,255,255,0.2);
+        margin: 0 8px;
+    }
+
+    #sidebar {
+        grid-area: sidebar;
+        background: linear-gradient(180deg, #f0ece1 0%, #e8e4d9 100%);
+        border-right: 1px solid #d4cfc0;
+        padding: 15px;
+        overflow-y: auto;
+    }
+
+    #sidebar h3 {
+        font-size: 16px;
+        color: #1e3a5f;
+        margin-bottom: 12px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #1e3a5f;
+    }
+
+    .problem-item {
+        padding: 12px;
+        margin-bottom: 8px;
+        background: #f8f4e9;
+        border: 1px solid #d4cfc0;
+        border-radius: 6px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+
+    .problem-item:hover {
+        background: #fff;
+        border-color: #1e3a5f;
+        transform: translateX(3px);
+    }
+
+    .problem-item.active {
+        background: #1e3a5f;
+        color: #f8f4e9;
+        border-color: #1e3a5f;
+    }
+
+    .problem-item .problem-num {
+        font-weight: bold;
+        font-size: 14px;
+        margin-bottom: 4px;
+    }
+
+    .problem-item .problem-desc {
+        font-size: 12px;
+        opacity: 0.8;
+    }
+
+    .free-mode-btn {
+        width: 100%;
+        padding: 12px;
+        margin-top: 10px;
+        background: linear-gradient(180deg, #c9a227 0%, #a07d1c 100%);
+        color: #1e3a5f;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-family: Georgia, serif;
+        font-weight: bold;
+        font-size: 14px;
+        transition: all 0.2s ease;
+    }
+
+    .free-mode-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+    }
+
+    .problem-info {
+        margin-top: 15px;
+        padding: 12px;
+        background: rgba(30, 58, 95, 0.1);
+        border-left: 3px solid #1e3a5f;
+        border-radius: 0 4px 4px 0;
+        font-size: 13px;
+        line-height: 1.5;
+    }
+
+    .problem-info strong {
+        color: #1e3a5f;
+    }
+
+    #canvas-container {
+        grid-area: canvas;
+        position: relative;
+        overflow: hidden;
+        background: #d4cfc0;
+    }
+
+    #canvas-hint {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 5;
+        text-align: center;
+        padding: 8px 20px;
+        font-family: Georgia, serif;
+        font-size: 14px;
+        color: #1e3a5f;
+        background: rgba(248, 244, 233, 0.92);
+        border-bottom: 1px solid rgba(30, 58, 95, 0.15);
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+    }
+
+    #canvas-hint .hint-step {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 10px;
+        border-radius: 12px;
+        font-size: 13px;
+        transition: all 0.2s ease;
+    }
+
+    #canvas-hint .hint-step.active {
+        background: #1e3a5f;
+        color: #f8f4e9;
+        font-weight: bold;
+    }
+
+    #canvas-hint .hint-step.done {
+        background: #2e7d32;
+        color: #fff;
+    }
+
+    #canvas-hint .hint-step.pending {
+        background: rgba(30, 58, 95, 0.1);
+        color: rgba(30, 58, 95, 0.4);
+    }
+
+    #canvas-hint .hint-arrow {
+        color: rgba(30, 58, 95, 0.3);
+        font-size: 12px;
+    }
+
+    #canvas {
+        display: block;
+        background: #f8f4e9;
+        cursor: crosshair;
+    }
+
+    #statusbar {
+        grid-area: statusbar;
+        background: #2c2c2c;
+        color: #f8f4e9;
+        display: flex;
+        align-items: center;
+        padding: 0 20px;
+        font-size: 13px;
+        font-family: 'Courier New', monospace;
+    }
+
+    #statusbar .status-text {
+        flex: 1;
+    }
+
+    #statusbar .status-result {
+        font-weight: bold;
+        padding: 2px 10px;
+        border-radius: 10px;
+        margin-left: 15px;
+    }
+
+    #statusbar .status-result.success {
+        background: #2e7d32;
+        color: #fff;
+    }
+
+    #statusbar .status-result.error {
+        background: #c62828;
+        color: #fff;
+    }
+
+    .selected-point {
+        animation: pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+        0%, 100% { fill: #c9a227; }
+        50% { fill: #ffd700; }
+    }
+
+    @media (max-width: 768px) {
+        #app {
+            grid-template-rows: auto auto 1fr 30px;
+            grid-template-columns: 1fr;
+            grid-template-areas:
+                "toolbar"
+                "sidebar"
+                "canvas"
+                "statusbar";
+        }
+
+        #sidebar {
+            border-right: none;
+            border-bottom: 1px solid #d4cfc0;
+            max-height: 150px;
+        }
+
+        #toolbar {
+            flex-wrap: wrap;
+            padding: 10px;
+            height: auto;
+        }
+    }
+</style>
+</head>
+<body>
+<div id="app">
+    <div id="toolbar">
+        <button class="tool-btn active" data-tool="point">
+            <span class="icon">●</span> 点
+        </button>
+        <button class="tool-btn" data-tool="ruler">
+            <span class="icon">━</span> 直尺
+        </button>
+        <button class="tool-btn" data-tool="compass">
+            <span class="icon">⊙</span> 圆规
+        </button>
+        <div class="separator"></div>
+        <button class="tool-btn action-btn" id="undo-btn">
+            <span class="icon">↶</span> 撤销
+        </button>
+        <button class="tool-btn action-btn" id="clear-btn">
+            <span class="icon">✕</span> 清空
+        </button>
+        <button class="tool-btn action-btn" id="export-btn">
+            <span class="icon">⬇</span> 导出PNG
+        </button>
+        <div class="separator"></div>
+        <button class="tool-btn verify-btn" id="verify-btn" style="display:none;">
+            <span class="icon">✓</span> 验证
+        </button>
+    </div>
+
+    <div id="sidebar">
+        <h3>📐 经典题目</h3>
+        <div id="problem-list"></div>
+        <button class="free-mode-btn" id="free-mode-btn">自由练习模式</button>
+        <div id="problem-info" class="problem-info" style="display:none;"></div>
+    </div>
+
+    <div id="canvas-container">
+        <div id="canvas-hint"></div>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div id="statusbar">
+        <span class="status-text" id="status-text">选择工具，在画布上点击开始作图</span>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('canvas-container');
+    const statusText = document.getElementById('status-text');
+    const problemList = document.getElementById('problem-list');
+    const problemInfo = document.getElementById('problem-info');
+    const verifyBtn = document.getElementById('verify-btn');
+    const freeModeBtn = document.getElementById('free-mode-btn');
+    const canvasHint = document.getElementById('canvas-hint');
+
+    const state = {
+        points: [],
+        lines: [],
+        circles: [],
+        history: [],
+        currentTool: 'point',
+        selectedPoints: [],
+        currentProblem: null,
+        pointCounter: 0,
+        gridSize: 20
+    };
+
+    const problems = [
+        {
+            id: 1,
+            name: '平分线段',
+            description: '作线段AB的垂直平分线',
+            setup: function() {
+                return {
+                    points: [
+                        { x: 250, y: 300, label: 'A' },
+                        { x: 650, y: 300, label: 'B' }
+                    ],
+                    lines: [{ p1: 0, p2: 1 }]
+                };
+            },
+            validate: validatePerpendicularBisector,
+            hint: '分别以A、B为圆心，大于AB/2为半径画圆，两圆交于两点，连接这两点即为垂直平分线'
+        },
+        {
+            id: 2,
+            name: '作角平分线',
+            description: '作∠AOB的角平分线',
+            setup: function() {
+                return {
+                    points: [
+                        { x: 450, y: 350, label: 'O' },
+                        { x: 250, y: 200, label: 'A' },
+                        { x: 650, y: 200, label: 'B' }
+                    ],
+                    lines: [{ p1: 0, p2: 1 }, { p1: 0, p2: 2 }]
+                };
+            },
+            validate: validateAngleBisector,
+            hint: '以O为圆心画弧交OA、OB于两点，再分别以这两点为圆心画弧交于一点，连接O与该点'
+        },
+        {
+            id: 3,
+            name: '作垂线',
+            description: '过点P作直线l的垂线',
+            setup: function() {
+                return {
+                    points: [
+                        { x: 200, y: 400, label: 'A' },
+                        { x: 700, y: 400, label: 'B' },
+                        { x: 450, y: 150, label: 'P' }
+                    ],
+                    lines: [{ p1: 0, p2: 1 }]
+                };
+            },
+            validate: validatePerpendicular,
+            hint: '以P为圆心画弧交直线于两点，再分别以这两点为圆心画弧交于另一侧，连接P与该交点'
+        },
+        {
+            id: 4,
+            name: '作平行线',
+            description: '过点P作直线l的平行线',
+            setup: function() {
+                return {
+                    points: [
+                        { x: 200, y: 450, label: 'A' },
+                        { x: 700, y: 450, label: 'B' },
+                        { x: 450, y: 200, label: 'P' }
+                    ],
+                    lines: [{ p1: 0, p2: 1 }]
+                };
+            },
+            validate: validateParallel,
+            hint: '利用同位角相等或垂直于同一直线的两直线平行的原理作图'
+        },
+        {
+            id: 5,
+            name: '作正三角形',
+            description: '以AB为边作正三角形',
+            setup: function() {
+                return {
+                    points: [
+                        { x: 300, y: 350, label: 'A' },
+                        { x: 600, y: 350, label: 'B' }
+                    ],
+                    lines: [{ p1: 0, p2: 1 }]
+                };
+            },
+            validate: validateEquilateralTriangle,
+            hint: '分别以A、B为圆心，AB为半径画圆，两圆的交点即为第三个顶点'
+        }
+    ];
+
+    function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        redraw();
+    }
+
+    function generateId() {
+        return 'el_' + Math.random().toString(36).substr(2, 9);
+    }
+
+    function getNextLabel() {
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const usedLabels = state.points.map(p => p.label);
+        for (let i = 0; i < alphabet.length; i++) {
+            if (!usedLabels.includes(alphabet[i])) {
+                return alphabet[i];
+            }
+        }
+        return 'P' + (state.points.length + 1);
+    }
+
+    function reassignLabels() {
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const problemPoints = new Set();
+        if (state.currentProblem) {
+            const setup = state.currentProblem.setup();
+            setup.points.forEach(p => problemPoints.add(p.label));
+        }
+        let labelIdx = 0;
+        state.points.forEach(p => {
+            if (problemPoints.has(p.label)) return;
+            while (labelIdx < alphabet.length && problemPoints.has(alphabet[labelIdx])) {
+                labelIdx++;
+            }
+            if (labelIdx < alphabet.length) {
+                p.label = alphabet[labelIdx];
+                labelIdx++;
+            } else {
+                p.label = 'P' + (state.points.indexOf(p) + 1);
+            }
+        });
+    }
+
+    function saveHistory() {
+        state.history.push({
+            points: JSON.parse(JSON.stringify(state.points)),
+            lines: JSON.parse(JSON.stringify(state.lines)),
+            circles: JSON.parse(JSON.stringify(state.circles)),
+            pointCounter: state.pointCounter
+        });
+    }
+
+    function undo() {
+        if (state.history.length === 0) {
+            updateStatus('没有可撤销的操作');
+            return;
+        }
+        const prev = state.history.pop();
+        state.points = prev.points;
+        state.lines = prev.lines;
+        state.circles = prev.circles;
+        state.pointCounter = prev.pointCounter;
+        state.selectedPoints = [];
+        reassignLabels();
+        updateCanvasHint();
+        redraw();
+        updateStatus('已撤销上一步操作');
+    }
+
+    function clearCanvas() {
+        if (state.currentProblem) {
+            loadProblem(state.currentProblem);
+            return;
+        }
+        saveHistory();
+        state.points = [];
+        state.lines = [];
+        state.circles = [];
+        state.selectedPoints = [];
+        state.pointCounter = 0;
+        redraw();
+        updateStatus('画布已清空');
+    }
+
+    function exportPNG() {
+        const dpr = window.devicePixelRatio || 1;
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = canvas.width * dpr;
+        offCanvas.height = canvas.height * dpr;
+        const offCtx = offCanvas.getContext('2d');
+        offCtx.scale(dpr, dpr);
+
+        offCtx.fillStyle = '#f8f4e9';
+        offCtx.fillRect(0, 0, canvas.width, canvas.height);
+
+        offCtx.strokeStyle = 'rgba(30, 58, 95, 0.08)';
+        offCtx.lineWidth = 1;
+        for (let x = 0; x < canvas.width; x += state.gridSize) {
+            offCtx.beginPath();
+            offCtx.moveTo(x, 0);
+            offCtx.lineTo(x, canvas.height);
+            offCtx.stroke();
+        }
+        for (let y = 0; y < canvas.height; y += state.gridSize) {
+            offCtx.beginPath();
+            offCtx.moveTo(0, y);
+            offCtx.lineTo(canvas.width, y);
+            offCtx.stroke();
+        }
+
+        state.lines.forEach(line => {
+            const p1 = getPointById(line.point1Id);
+            const p2 = getPointById(line.point2Id);
+            if (!p1 || !p2) return;
+            offCtx.strokeStyle = '#1e3a5f';
+            offCtx.lineWidth = 2;
+            offCtx.lineCap = 'round';
+            const dx = p2.x - p1.x;
+            const dy = p2.y - p1.y;
+            const len = Math.sqrt(dx * dx + dy * dy);
+            if (len < 0.001) return;
+            const extend = 2000;
+            const ux = dx / len;
+            const uy = dy / len;
+            offCtx.beginPath();
+            offCtx.moveTo(p1.x - ux * extend, p1.y - uy * extend);
+            offCtx.lineTo(p2.x + ux * extend, p2.y + uy * extend);
+            offCtx.stroke();
+        });
+
+        state.circles.forEach(circle => {
+            const center = getPointById(circle.centerId);
+            const rp1 = getPointById(circle.radiusPoint1Id);
+            const rp2 = getPointById(circle.radiusPoint2Id);
+            if (!center || !rp1 || !rp2) return;
+            const radius = distance(rp1, rp2);
+            offCtx.strokeStyle = '#8b0000';
+            offCtx.lineWidth = 1.5;
+            offCtx.setLineDash([6, 3]);
+            offCtx.beginPath();
+            offCtx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+            offCtx.stroke();
+            offCtx.setLineDash([]);
+        });
+
+        state.points.forEach(point => {
+            offCtx.fillStyle = '#1e3a5f';
+            offCtx.strokeStyle = '#fff';
+            offCtx.lineWidth = 2;
+            offCtx.beginPath();
+            offCtx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+            offCtx.fill();
+            offCtx.stroke();
+            offCtx.fillStyle = '#1e3a5f';
+            offCtx.font = 'bold 16px Georgia, serif';
+            offCtx.textAlign = 'left';
+            offCtx.textBaseline = 'bottom';
+            offCtx.fillText(point.label, point.x + 10, point.y - 8);
+        });
+
+        const link = document.createElement('a');
+        link.download = '尺规作图_' + new Date().toLocaleString('zh-CN').replace(/[/:]/g, '-') + '.png';
+        link.href = offCanvas.toDataURL('image/png');
+        link.click();
+        updateStatus('已导出PNG图片（' + dpr + 'x 清晰度）');
+    }
+
+    function updateStatus(text, resultType) {
+        statusText.textContent = text;
+        const existingResult = statusText.parentElement.querySelector('.status-result');
+        if (existingResult) existingResult.remove();
+        
+        if (resultType) {
+            const resultSpan = document.createElement('span');
+            resultSpan.className = 'status-result ' + resultType;
+            resultSpan.textContent = resultType === 'success' ? '✓ 正确' : '✗ 错误';
+            statusText.parentElement.appendChild(resultSpan);
+        }
+    }
+
+    function getMousePos(e) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top
+        };
+    }
+
+    function findPointAt(x, y, tolerance = 12) {
+        for (let i = state.points.length - 1; i >= 0; i--) {
+            const p = state.points[i];
+            const dist = Math.sqrt((p.x - x) ** 2 + (p.y - y) ** 2);
+            if (dist < tolerance) {
+                return p;
+            }
+        }
+        return null;
+    }
+
+    function addPoint(x, y, label) {
+        const existingPoint = findPointAt(x, y);
+        if (existingPoint) return existingPoint;
+
+        saveHistory();
+        const point = {
+            id: generateId(),
+            type: 'point',
+            x: x,
+            y: y,
+            label: label || getNextLabel()
+        };
+        state.points.push(point);
+        state.pointCounter++;
+        redraw();
+        return point;
+    }
+
+    function addLine(point1Id, point2Id) {
+        saveHistory();
+        const line = {
+            id: generateId(),
+            type: 'line',
+            point1Id: point1Id,
+            point2Id: point2Id
+        };
+        state.lines.push(line);
+        redraw();
+        return line;
+    }
+
+    function addCircle(centerId, radiusPoint1Id, radiusPoint2Id) {
+        saveHistory();
+        const circle = {
+            id: generateId(),
+            type: 'circle',
+            centerId: centerId,
+            radiusPoint1Id: radiusPoint1Id,
+            radiusPoint2Id: radiusPoint2Id
+        };
+        state.circles.push(circle);
+        redraw();
+        return circle;
+    }
+
+    function getPointById(id) {
+        return state.points.find(p => p.id === id);
+    }
+
+    function distance(p1, p2) {
+        return Math.sqrt((p2.x - p1.x) ** 2 + (p2.y - p1.y) ** 2);
+    }
+
+    function lineSlope(line) {
+        const p1 = getPointById(line.point1Id);
+        const p2 = getPointById(line.point2Id);
+        if (Math.abs(p2.x - p1.x) < 0.001) return Infinity;
+        return (p2.y - p1.y) / (p2.x - p1.x);
+    }
+
+    function areLinesPerpendicular(line1, line2) {
+        const m1 = lineSlope(line1);
+        const m2 = lineSlope(line2);
+        if (m1 === Infinity) return Math.abs(m2) < 0.01;
+        if (m2 === Infinity) return Math.abs(m1) < 0.01;
+        return Math.abs(m1 * m2 + 1) < 0.1;
+    }
+
+    function areLinesParallel(line1, line2) {
+        const m1 = lineSlope(line1);
+        const m2 = lineSlope(line2);
+        if (m1 === Infinity && m2 === Infinity) return true;
+        if (m1 === Infinity || m2 === Infinity) return false;
+        return Math.abs(m1 - m2) < 0.1;
+    }
+
+    function pointToLineDistance(point, line) {
+        const p1 = getPointById(line.point1Id);
+        const p2 = getPointById(line.point2Id);
+        const A = p2.y - p1.y;
+        const B = p1.x - p2.x;
+        const C = p2.x * p1.y - p1.x * p2.y;
+        return Math.abs(A * point.x + B * point.y + C) / Math.sqrt(A * A + B * B);
+    }
+
+    function midpoint(p1, p2) {
+        return { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    }
+
+    function isPointOnLineSegment(point, line, tolerance = 8) {
+        const p1 = getPointById(line.point1Id);
+        const p2 = getPointById(line.point2Id);
+        const distToLine = pointToLineDistance(point, line);
+        if (distToLine > tolerance) return false;
+        const minX = Math.min(p1.x, p2.x) - tolerance;
+        const maxX = Math.max(p1.x, p2.x) + tolerance;
+        const minY = Math.min(p1.y, p2.y) - tolerance;
+        const maxY = Math.max(p1.y, p2.y) + tolerance;
+        return point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY;
+    }
+
+    function getLinePoints() {
+        const pts = [];
+        const step = 10;
+        for (let x = 0; x < canvas.width; x += step) {
+            pts.push({ x: x, y: 0 });
+        }
+        return pts;
+    }
+
+    function validatePerpendicularBisector(problem, currentState) {
+        const A = currentState.points[0];
+        const B = currentState.points[1];
+        const mid = midpoint(A, B);
+
+        for (const line of currentState.lines) {
+            if (line.point1Id === problem._initialLineIds[0] && line.point2Id === problem._initialLineIds[1]) continue;
+            if (line.point1Id === problem._initialLineIds[1] && line.point2Id === problem._initialLineIds[0]) continue;
+
+            const distToMid = pointToLineDistance(mid, line);
+            if (distToMid > 15) continue;
+
+            const ABLine = { point1Id: problem._initialLineIds[0], point2Id: problem._initialLineIds[1] };
+            if (areLinesPerpendicular(line, ABLine)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function validateAngleBisector(problem, currentState) {
+        const O = currentState.points[0];
+        const A = currentState.points[1];
+        const B = currentState.points[2];
+
+        for (const line of currentState.lines) {
+            const p1 = getPointById(line.point1Id);
+            const p2 = getPointById(line.point2Id);
+            
+            let hasO = false, otherPoint = null;
+            if (p1.id === O.id) { hasO = true; otherPoint = p2; }
+            if (p2.id === O.id) { hasO = true; otherPoint = p1; }
+            if (!hasO || !otherPoint) continue;
+
+            const v1 = { x: A.x - O.x, y: A.y - O.y };
+            const v2 = { x: B.x - O.x, y: B.y - O.y };
+            const vb = { x: otherPoint.x - O.x, y: otherPoint.y - O.y };
+
+            const angle1 = Math.atan2(v1.y, v1.x);
+            const angle2 = Math.atan2(v2.y, v2.x);
+            const angleb = Math.atan2(vb.y, vb.x);
+
+            let diff1 = Math.abs(angleb - angle1);
+            let diff2 = Math.abs(angleb - angle2);
+            if (diff1 > Math.PI) diff1 = 2 * Math.PI - diff1;
+            if (diff2 > Math.PI) diff2 = 2 * Math.PI - diff2;
+
+            if (Math.abs(diff1 - diff2) < 0.2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function validatePerpendicular(problem, currentState) {
+        const A = currentState.points[0];
+        const B = currentState.points[1];
+        const P = currentState.points[2];
+        const lineAB = { point1Id: currentState.points[0].id, point2Id: currentState.points[1].id };
+
+        for (const line of currentState.lines) {
+            if (line.point1Id === lineAB.point1Id && line.point2Id === lineAB.point2Id) continue;
+            if (line.point1Id === lineAB.point2Id && line.point2Id === lineAB.point1Id) continue;
+
+            const p1 = getPointById(line.point1Id);
+            const p2 = getPointById(line.point2Id);
+            
+            let hasP = false;
+            if (p1.id === P.id || p2.id === P.id) hasP = true;
+            if (!hasP) continue;
+
+            if (areLinesPerpendicular(line, lineAB)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function validateParallel(problem, currentState) {
+        const A = currentState.points[0];
+        const B = currentState.points[1];
+        const P = currentState.points[2];
+        const lineAB = { point1Id: currentState.points[0].id, point2Id: currentState.points[1].id };
+
+        for (const line of currentState.lines) {
+            if (line.point1Id === lineAB.point1Id && line.point2Id === lineAB.point2Id) continue;
+            if (line.point1Id === lineAB.point2Id && line.point2Id === lineAB.point1Id) continue;
+
+            const p1 = getPointById(line.point1Id);
+            const p2 = getPointById(line.point2Id);
+            
+            let hasP = false;
+            if (p1.id === P.id || p2.id === P.id) hasP = true;
+            if (!hasP) continue;
+
+            if (areLinesParallel(line, lineAB)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function validateEquilateralTriangle(problem, currentState) {
+        const A = currentState.points[0];
+        const B = currentState.points[1];
+        const AB = distance(A, B);
+
+        for (const p of currentState.points) {
+            if (p.id === A.id || p.id === B.id) continue;
+            
+            const distA = distance(p, A);
+            const distB = distance(p, B);
+            
+            if (Math.abs(distA - AB) < 20 && Math.abs(distB - AB) < 20) {
+                let hasAC = false, hasBC = false;
+                for (const line of currentState.lines) {
+                    const p1 = getPointById(line.point1Id);
+                    const p2 = getPointById(line.point2Id);
+                    if ((p1.id === A.id && p2.id === p.id) || (p1.id === p.id && p2.id === A.id)) hasAC = true;
+                    if ((p1.id === B.id && p2.id === p.id) || (p1.id === p.id && p2.id === B.id)) hasBC = true;
+                }
+                if (hasAC && hasBC) return true;
+            }
+        }
+        return false;
+    }
+
+    function verifyProblem() {
+        if (!state.currentProblem) return;
+        
+        const isValid = state.currentProblem.validate(state.currentProblem, state);
+        
+        if (isValid) {
+            updateStatus('🎉 恭喜！作图正确！', 'success');
+        } else {
+            updateStatus('❌ 还不对哦，再想想看。提示：' + state.currentProblem.hint, 'error');
+        }
+    }
+
+    function loadProblem(problem) {
+        state.currentProblem = problem;
+        state.history = [];
+        state.selectedPoints = [];
+        state.pointCounter = 0;
+        
+        const setup = problem.setup();
+        state.points = setup.points.map((p, i) => ({
+            id: generateId(),
+            type: 'point',
+            x: p.x,
+            y: p.y,
+            label: p.label
+        }));
+        
+        state.lines = setup.lines.map(l => ({
+            id: generateId(),
+            type: 'line',
+            point1Id: state.points[l.p1].id,
+            point2Id: state.points[l.p2].id
+        }));
+        
+        state.circles = [];
+        state.pointCounter = state.points.length;
+
+        problem._initialLineIds = state.lines.map(l => l.point1Id);
+        
+        problemInfo.style.display = 'block';
+        problemInfo.innerHTML = `<strong>题目：</strong>${problem.name}<br><br><strong>要求：</strong>${problem.description}<br><br><strong>提示：</strong>${problem.hint}`;
+        verifyBtn.style.display = 'flex';
+        
+        updateCanvasHint();
+        updateStatus('题目模式：' + problem.description);
+        updateProblemList();
+        redraw();
+    }
+
+    function enterFreeMode() {
+        state.currentProblem = null;
+        state.history = [];
+        state.points = [];
+        state.lines = [];
+        state.circles = [];
+        state.selectedPoints = [];
+        state.pointCounter = 0;
+        
+        problemInfo.style.display = 'none';
+        verifyBtn.style.display = 'none';
+        
+        updateCanvasHint();
+        updateStatus('自由练习模式：选择工具，在画布上点击开始作图');
+        updateProblemList();
+        redraw();
+    }
+
+    function updateProblemList() {
+        problemList.innerHTML = '';
+        problems.forEach(problem => {
+            const item = document.createElement('div');
+            item.className = 'problem-item';
+            if (state.currentProblem && state.currentProblem.id === problem.id) {
+                item.classList.add('active');
+            }
+            item.innerHTML = `
+                <div class="problem-num">第 ${problem.id} 题：${problem.name}</div>
+                <div class="problem-desc">${problem.description}</div>
+            `;
+            item.addEventListener('click', () => loadProblem(problem));
+            problemList.appendChild(item);
+        });
+    }
+
+    function updateCanvasHint() {
+        if (state.currentTool === 'compass') {
+            const steps = [
+                { text: '1. 选圆心', state: state.selectedPoints.length >= 1 ? 'done' : 'active' },
+                { text: '2. 选半径起点', state: state.selectedPoints.length >= 2 ? 'done' : (state.selectedPoints.length === 1 ? 'active' : 'pending') },
+                { text: '3. 选半径终点', state: state.selectedPoints.length === 2 ? 'active' : 'pending' }
+            ];
+            canvasHint.innerHTML = steps.map((s, i) => {
+                const cls = 'hint-step ' + s.state;
+                return (i > 0 ? '<span class="hint-arrow">→</span>' : '') + '<span class="' + cls + '">' + s.text + '</span>';
+            }).join('');
+            canvasHint.style.opacity = '1';
+        } else if (state.currentTool === 'ruler') {
+            const steps = [
+                { text: '1. 选起点', state: state.selectedPoints.length >= 1 ? 'done' : 'active' },
+                { text: '2. 选终点', state: state.selectedPoints.length === 1 ? 'active' : 'pending' }
+            ];
+            canvasHint.innerHTML = steps.map((s, i) => {
+                const cls = 'hint-step ' + s.state;
+                return (i > 0 ? '<span class="hint-arrow">→</span>' : '') + '<span class="' + cls + '">' + s.text + '</span>';
+            }).join('');
+            canvasHint.style.opacity = '1';
+        } else {
+            canvasHint.innerHTML = '';
+            canvasHint.style.opacity = '0';
+        }
+    }
+
+    function setTool(tool) {
+        state.currentTool = tool;
+        state.selectedPoints = [];
+        
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        document.querySelector(`.tool-btn[data-tool="${tool}"]`).classList.add('active');
+        
+        const hints = {
+            point: '点工具：点击画布添加点',
+            ruler: '直尺工具：依次点击两个点，画出直线',
+            compass: '圆规工具：先点击圆心，再点击两个点确定半径'
+        };
+        updateCanvasHint();
+        updateStatus(hints[tool]);
+        redraw();
+    }
+
+    function drawGrid() {
+        ctx.strokeStyle = 'rgba(30, 58, 95, 0.08)';
+        ctx.lineWidth = 1;
+        
+        for (let x = 0; x < canvas.width; x += state.gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+        }
+        
+        for (let y = 0; y < canvas.height; y += state.gridSize) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvas.width, y);
+            ctx.stroke();
+        }
+    }
+
+    function drawLine(line) {
+        const p1 = getPointById(line.point1Id);
+        const p2 = getPointById(line.point2Id);
+        if (!p1 || !p2) return;
+
+        ctx.strokeStyle = '#1e3a5f';
+        ctx.lineWidth = 2;
+        ctx.lineCap = 'round';
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.sqrt(dx * dx + dy * dy);
+        if (len < 0.001) return;
+        
+        const extend = 2000;
+        const ux = dx / len;
+        const uy = dy / len;
+
+        ctx.beginPath();
+        ctx.moveTo(p1.x - ux * extend, p1.y - uy * extend);
+        ctx.lineTo(p2.x + ux * extend, p2.y + uy * extend);
+        ctx.stroke();
+    }
+
+    function drawCircle(circle) {
+        const center = getPointById(circle.centerId);
+        const rp1 = getPointById(circle.radiusPoint1Id);
+        const rp2 = getPointById(circle.radiusPoint2Id);
+        if (!center || !rp1 || !rp2) return;
+
+        const radius = distance(rp1, rp2);
+        
+        ctx.strokeStyle = '#8b0000';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 3]);
+        ctx.beginPath();
+        ctx.arc(center.x, center.y, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    function drawPoint(point, isSelected) {
+        ctx.fillStyle = isSelected ? '#c9a227' : '#1e3a5f';
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#1e3a5f';
+        ctx.font = 'bold 16px Georgia, serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(point.label, point.x + 10, point.y - 8);
+    }
+
+    function drawSelectionGuide() {
+        if (state.selectedPoints.length === 0) return;
+
+        const firstPoint = state.selectedPoints[0];
+        
+        if (state.currentTool === 'ruler' && state.selectedPoints.length === 1) {
+            ctx.strokeStyle = 'rgba(201, 162, 39, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(firstPoint.x, firstPoint.y, 15, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        if (state.currentTool === 'compass') {
+            ctx.strokeStyle = 'rgba(201, 162, 39, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.arc(firstPoint.x, firstPoint.y, 15, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            if (state.selectedPoints.length === 2) {
+                const rp1 = state.selectedPoints[0];
+                const rp2 = state.selectedPoints[1];
+                const r = distance(rp1, rp2);
+                ctx.setLineDash([3, 3]);
+                ctx.strokeStyle = 'rgba(139, 0, 0, 0.4)';
+                ctx.beginPath();
+                ctx.arc(firstPoint.x, firstPoint.y, r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+        }
+    }
+
+    function redraw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        ctx.fillStyle = '#f8f4e9';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        drawGrid();
+
+        state.lines.forEach(line => drawLine(line));
+        state.circles.forEach(circle => drawCircle(circle));
+        state.points.forEach(point => {
+            const isSelected = state.selectedPoints.some(sp => sp.id === point.id);
+            drawPoint(point, isSelected);
+        });
+
+        drawSelectionGuide();
+    }
+
+    function handleCanvasClick(e) {
+        const pos = getMousePos(e);
+        const clickedPoint = findPointAt(pos.x, pos.y);
+
+        if (state.currentTool === 'point') {
+            if (clickedPoint) {
+                updateStatus('该位置已有点 ' + clickedPoint.label);
+                return;
+            }
+            const newPoint = addPoint(pos.x, pos.y);
+            updateStatus('已添加点 ' + newPoint.label);
+
+        } else if (state.currentTool === 'ruler') {
+            if (!clickedPoint) {
+                updateStatus('请点击已有的点，或先切换到点工具添加点');
+                return;
+            }
+
+            if (state.selectedPoints.length === 0) {
+                state.selectedPoints.push(clickedPoint);
+                updateCanvasHint();
+                updateStatus('已选择点 ' + clickedPoint.label + '，请选择第二个点');
+                redraw();
+            } else if (state.selectedPoints.length === 1) {
+                if (state.selectedPoints[0].id === clickedPoint.id) {
+                    updateStatus('请选择不同的点');
+                    return;
+                }
+                addLine(state.selectedPoints[0].id, clickedPoint.id);
+                updateCanvasHint();
+                updateStatus('已画出经过点 ' + state.selectedPoints[0].label + ' 和 ' + clickedPoint.label + ' 的直线');
+                state.selectedPoints = [];
+                redraw();
+            }
+
+        } else if (state.currentTool === 'compass') {
+            if (!clickedPoint) {
+                updateStatus('请点击已有的点，或先切换到点工具添加点');
+                return;
+            }
+
+            if (state.selectedPoints.length === 0) {
+                state.selectedPoints.push(clickedPoint);
+                updateCanvasHint();
+                updateStatus('已选择圆心 ' + clickedPoint.label + '，请选择半径起点');
+                redraw();
+            } else if (state.selectedPoints.length === 1) {
+                state.selectedPoints.push(clickedPoint);
+                updateCanvasHint();
+                updateStatus('已选择半径起点 ' + clickedPoint.label + '，请选择半径终点');
+                redraw();
+            } else if (state.selectedPoints.length === 2) {
+                if (state.selectedPoints[1].id === clickedPoint.id) {
+                    updateStatus('请选择不同的点作为半径终点');
+                    return;
+                }
+                addCircle(state.selectedPoints[0].id, state.selectedPoints[1].id, clickedPoint.id);
+                updateCanvasHint();
+                updateStatus('已画出以 ' + state.selectedPoints[0].label + ' 为圆心，' + 
+                           state.selectedPoints[1].label + clickedPoint.label + ' 为半径的圆');
+                state.selectedPoints = [];
+                redraw();
+            }
+        }
+    }
+
+    function init() {
+        resizeCanvas();
+        updateProblemList();
+        updateCanvasHint();
+        
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => setTool(btn.dataset.tool));
+        });
+
+        document.getElementById('undo-btn').addEventListener('click', undo);
+        document.getElementById('clear-btn').addEventListener('click', clearCanvas);
+        document.getElementById('export-btn').addEventListener('click', exportPNG);
+        document.getElementById('verify-btn').addEventListener('click', verifyProblem);
+        freeModeBtn.addEventListener('click', enterFreeMode);
+
+        canvas.addEventListener('click', handleCanvasClick);
+        window.addEventListener('resize', resizeCanvas);
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'z' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                undo();
+            } else if (e.key === 'Escape') {
+                state.selectedPoints = [];
+                updateCanvasHint();
+                redraw();
+                updateStatus('已取消当前操作');
+            } else if (e.key === '1') {
+                setTool('point');
+            } else if (e.key === '2') {
+                setTool('ruler');
+            } else if (e.key === '3') {
+                setTool('compass');
+            }
+        });
+
+        updateStatus('选择工具，在画布上点击开始作图。快捷键：1=点, 2=直尺, 3=圆规, Ctrl+Z=撤销, Esc=取消选择');
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>
